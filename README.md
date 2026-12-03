@@ -8,7 +8,7 @@ The live demo was checked on **October 17, 2026**. The application interface rem
 
 ## Project overview
 
-The application brings several kinds of market information into one mobile-oriented interface. It currently tracks **NVDA, GOOG, LLY, and DRAM**, with the **S&P 500 (`^GSPC`)** as its benchmark.
+The application brings several kinds of market information into one mobile-oriented interface. It tracks **NVDA, GOOG, LLY, DRAM, and ANT**, with the **S&P 500 (`^GSPC`)** as its benchmark. Newly listed Anthropic (ANT) displays prices and charts while it accumulates the 65 sessions required by the full technical analysis.
 
 The engineering focus is the complete path from external data to a deployed application: validating daily quotes, handling missing historical values conservatively, computing transparent indicators, producing a browser-ready payload, and deploying only after the pipeline succeeds. The browser needs no application server or API credentials.
 
@@ -29,7 +29,7 @@ The engineering focus is the complete path from external data to a deployed appl
 
 These are actual captures of the deployed application on **October 17, 2026**, cropped to the application area. Prices and labels are historical examples, not fixed expected outputs. No personal holdings were used.
 
-**Watchlist:** the four tracked instruments, trend states, price changes, and navigation.
+**Watchlist:** tracked instruments, trend states, price changes, and navigation.
 
 <img src="docs/images/watchlist.png" alt="Traditional Chinese watchlist showing NVDA, GOOG, LLY, and DRAM with daily price changes and trend labels" width="400">
 

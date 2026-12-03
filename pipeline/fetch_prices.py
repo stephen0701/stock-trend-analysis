@@ -4,7 +4,6 @@ fetch_prices.py — 抓取追蹤清單 + 大盤(S&P 500)歷史日線
 輸出: data/raw/<TICKER>.csv
 """
 import os
-import sys
 import argparse
 import json
 from pathlib import Path
@@ -17,36 +16,31 @@ import numpy as np
 from price_validation import COLUMNS, normalize, validate_prices
 from yahoo_history import restore_history
 from trading_session import expected_session, require_session
+from watchlist import ANALYSIS_MIN_BARS, STOCKS
 
 
-def repair_yahoo_history(history, latest, metadata, now=None, records=None):
-    """Replace only the SAME completed session with its actual daily OHLCV."""
-    history, latest = normalize(history), normalize(latest)
-    if history.index[-1] != latest.index[-1]:
-        raise ValueError("Yahoo history and single-day response dates differ")
-    regular = metadata.get("currentTradingPeriod", {}).get("regular", {})
-    end, tz = regular.get("end"), metadata.get("exchangeTimezoneName")
-    if not end or not tz:
-        raise ValueError("Yahoo session metadata missing")
-    end = (pd.Timestamp(end, unit="s", tz="UTC") if isinstance(end, (int, float))
-           else pd.Timestamp(end))
-    if end.tzinfo is None:
-        raise ValueError("Session end has no timezone")
-    now = pd.Timestamp(now) if now is not None else pd.Timestamp.now(tz="UTC")
-    if now.tzinfo is None:
-        now = now.tz_localize("UTC")
-    bar_date = latest.index[-1].date()
-    session_date = end.tz_convert(tz).date()
-    if bar_date > session_date or (bar_date == session_date and now < end):
-        raise ValueError("Latest session has not closed")
-    if (now.tz_convert(tz).date() - bar_date).days > 7:
-        raise ValueError("Latest session is more than seven days old")
-    validate_prices(latest)
-    adj = pd.to_numeric(latest["Adj Close"], errors="coerce")
+def completed_bar(quotes, expected):
+    day = normalize(quotes).loc[expected:expected].copy()
+    if day.empty:
+        raise ValueError(f"No quote for completed session {expected}")
+    day[COLUMNS] = validate_prices(day)
+    adj = pd.to_numeric(day["Adj Close"], errors="coerce")
     if not np.isfinite(adj).all() or not (adj > 0).all():
-        raise ValueError("Single-day adjusted close is missing")
+        raise ValueError(f"Invalid adjusted close for {expected}")
+    day["Adj Close"] = adj
+    return day
+
+
+def repair_yahoo_history(history, latest, expected, records=None):
+    """Merge verified OHLCV from the session selected by the exchange calendar."""
+    history = normalize(history).loc[:expected].copy()
+    latest = completed_bar(latest, expected)
     cols = COLUMNS + ["Adj Close"]
-    history.loc[latest.index[-1], cols] = latest.iloc[-1][cols]
+    if latest.index[0] not in history.index:
+        # An explicit date-range response can include a session missing from long history.
+        history = pd.concat([history, latest]).sort_index()
+    else:
+        history.loc[latest.index[0], cols] = latest.iloc[0][cols]
     if records:
         history = restore_history(history, records)
     raw = validate_prices(history)
@@ -56,27 +50,35 @@ def repair_yahoo_history(history, latest, metadata, now=None, records=None):
     raw[COLUMNS[:4]] = raw[COLUMNS[:4]].mul(ratio, axis=0)
     return validate_prices(raw).round(4)
 
-WATCHLIST = ["NVDA", "GOOG", "LLY", "DRAM"]
 BENCHMARK = "^GSPC"            # S&P 500,存成 GSPC.csv
 START = "2005-01-01"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW_DIR = os.path.join(ROOT, "data", "raw")
 
 
-def fetch_yfinance(ticker, verified=None):
+def fetch_yfinance(ticker, expected, verified):
     import yfinance as yf
-    history = yf.download(ticker, start=START, auto_adjust=False, keepna=True, actions=True,
+    end = (pd.Timestamp(expected) + pd.Timedelta(days=1)).date().isoformat()
+    history = yf.download(ticker, start=START, end=end, auto_adjust=False, keepna=True, actions=True,
                           progress=False, timeout=20)
+    history = normalize(history)
     obj = yf.Ticker(ticker)
-    latest = obj.history(period="1d", auto_adjust=False, actions=False,
-                         keepna=True, timeout=20)
-    records = verified.get(ticker, {}) if verified is not None else {}
-    result = repair_yahoo_history(history, latest, obj.get_history_metadata(), records=records)
-    if verified is not None:
-        raw = normalize(latest)
-        verified.setdefault(ticker, {})[raw.index[-1].strftime("%Y-%m-%d")] = {
-            col: float(raw.iloc[-1][col]) for col in COLUMNS}
-    return result
+    options = dict(auto_adjust=False, actions=True, keepna=True, timeout=20)
+    if pd.Timestamp(expected) in history.index:
+        try:
+            latest = completed_bar(obj.history(period="1d", **options), expected)
+        except Exception as error:
+            print(f"[{ticker}] Single-day Yahoo response unusable: {error}", flush=True)
+            try:
+                latest = completed_bar(history, expected)
+                print(f"[{ticker}] Using verified historical bar for {expected}", flush=True)
+            except ValueError:
+                latest = completed_bar(obj.history(start=expected, end=end, **options), expected)
+    else:
+        latest = completed_bar(obj.history(start=expected, end=end, **options), expected)
+    records = verified.setdefault(ticker, {})
+    records[expected] = {col: float(latest.iloc[0][col]) for col in COLUMNS}
+    return repair_yahoo_history(history, latest, expected, records=records)
 
 
 def save_verified(path, verified):
@@ -86,13 +88,13 @@ def save_verified(path, verified):
     os.replace(temporary, path)
 
 
-def fetch_with_retries(fetch, expected, attempts=3, sleep=time.sleep):
+def fetch_with_retries(fetch, expected, attempts=3, sleep=time.sleep, min_bars=ANALYSIS_MIN_BARS):
     for attempt in range(1, attempts + 1):
         try:
             frame = validate_prices(fetch())
             require_session(frame, expected)
-            if len(frame) < 65:
-                raise ValueError("Insufficient history")
+            if len(frame) < min_bars:
+                raise ValueError(f"Expected at least {min_bars} valid daily bars")
             return frame
         except Exception as error:
             print(f"Quote attempt {attempt}/{attempts} failed: {error}", flush=True)
@@ -116,16 +118,20 @@ def main():
     expected = expected_session()
     print(f"Required completed US session: {expected}", flush=True)
     results, status = {}, {}
-    for ticker in WATCHLIST + [BENCHMARK]:
+    for ticker in [*STOCKS, BENCHMARK]:
         source = "yahoo" if ticker == BENCHMARK else args.provider
         if source == "tiingo":
             from tiingo_prices import fetch_tiingo
             fetch = lambda: fetch_tiingo(ticker, START)
         else:
-            fetch = lambda: fetch_yfinance(ticker, verified)
-        df = fetch_with_retries(fetch, expected)
-        # Preserve successful tickers even if a later request fails.
-        save_verified(cache_path, verified)
+            fetch = lambda: fetch_yfinance(ticker, expected, verified)
+        print(f"[{ticker}] Fetching {source} for {expected}", flush=True)
+        try:
+            min_bars = 2 if ticker == "ANT" else ANALYSIS_MIN_BARS
+            df = fetch_with_retries(fetch, expected, min_bars=min_bars)
+        finally:
+            # Keep verified bars even if historical validation or a later ticker fails.
+            save_verified(cache_path, verified)
         name = ticker.replace("^", "")
         results[name] = df
         status[name] = {"source":source, "priceDate":df.index[-1].strftime("%Y-%m-%d")}

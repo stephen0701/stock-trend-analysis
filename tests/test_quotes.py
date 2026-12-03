@@ -6,7 +6,8 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipeline"))
-from fetch_prices import repair_yahoo_history
+from fetch_prices import fetch_yfinance, repair_yahoo_history
+from trading_session import expected_session
 from tiingo_prices import parse_prices, fetch_tiingo
 
 class QuoteTests(unittest.TestCase):
@@ -16,13 +17,10 @@ class QuoteTests(unittest.TestCase):
             "Volume":[200.,300.]}, index=pd.to_datetime(["2026-09-21","2026-09-22"]))
         self.day = self.history.tail(1).copy()
         self.day["Close"], self.day["Adj Close"] = 104.,104.
-        self.end = pd.Timestamp("2026-09-22T20:00:00Z")
-        self.metadata = {"exchangeTimezoneName":"America/New_York",
-                         "currentTradingPeriod":{"regular":{"end":self.end}}}
-        self.now = "2026-09-23T01:00:00Z"
+        self.expected = "2026-09-22"
 
     def repair(self):
-        return repair_yahoo_history(self.history,self.day,self.metadata,self.now)
+        return repair_yahoo_history(self.history, self.day, self.expected)
 
     def test_real_same_day_repair_and_adjustment(self):
         df=self.repair()
@@ -31,9 +29,29 @@ class QuoteTests(unittest.TestCase):
         self.assertEqual(df.Volume.tolist(), [200.,300.])
         self.assertEqual(len(df),2)
 
-    def test_numeric_metadata_timestamp(self):
-        self.metadata["currentTradingPeriod"]["regular"]["end"] = int(self.end.timestamp())
-        self.assertEqual(self.repair().Close.iloc[-1],104.)
+    @patch("yfinance.Ticker")
+    @patch("yfinance.download")
+    def test_invalid_single_day_uses_valid_history(self, download, ticker):
+        download.return_value = pd.concat([self.history.iloc[:1], self.day])
+        bad = self.day.assign(Close=np.nan)
+        ticker.return_value.history.return_value = bad
+        verified = {}
+        result = fetch_yfinance("LLY", self.expected, verified)
+        self.assertEqual(result.Close.iloc[-1], 104.)
+        self.assertEqual(verified["LLY"][self.expected]["Close"], 104.)
+
+    @patch("yfinance.Ticker")
+    @patch("yfinance.download")
+    def test_delayed_run_targets_last_closed_session(self, download, ticker):
+        expected = expected_session("2026-09-23T17:00:00Z")
+        self.assertEqual(expected, self.expected)
+        current = self.day.set_axis(pd.to_datetime(["2026-09-23"])).assign(Close=999.)
+        ticker.return_value.history.side_effect = [current, self.day]
+        download.return_value = pd.concat([self.history, current])
+        result = fetch_yfinance("LLY", expected, {})
+        self.assertEqual(result.Close.tolist(), [50., 104.])
+        self.assertEqual(download.call_args.kwargs["end"], "2026-09-23")
+        self.assertEqual(ticker.return_value.history.call_args.kwargs["start"], expected)
 
     def test_wrong_date_rejected(self):
         self.day.index = pd.to_datetime(["2026-09-21"])
@@ -41,10 +59,6 @@ class QuoteTests(unittest.TestCase):
 
     def test_incomplete_day_rejected(self):
         self.day["Close"] = np.nan
-        with self.assertRaises(ValueError):self.repair()
-
-    def test_open_session_rejected(self):
-        self.now = "2026-09-22T19:00:00Z"
         with self.assertRaises(ValueError):self.repair()
 
     def test_interior_gap_not_filled(self):

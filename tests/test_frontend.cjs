@@ -24,4 +24,22 @@ function run(value, bad = true) {
  if(bad) assert(elements.screen.innerHTML.includes('總市值與總損益暫不計算'));
 }
 run(null, false); run(NaN); run(Infinity); run(null); run("bad");
+const elements = {};
+const context = vm.createContext({
+ window: {APP_DATA: {updated: '', stocks: {ANT: {
+  name: 'Anthropic', sub: 'AI', trend: 'pending', trendTerm: '日線資料累積中',
+  trendDesc: '滿 65 個交易日後顯示完整技術分析。', daysToEarnings: null,
+  dates: ['2026-12-01', '2026-12-02'], close: [110, 111], dayHigh: 112, dayLow: 109,
+  volume: [200, 300], spx: [110, 110.5], fundamentals: [], price_events: [], news: []
+ }}}},
+ document: {getElementById: id => elements[id] ||= {textContent: '', innerHTML: ''}, querySelectorAll: () => []},
+ Chart: class {},
+});
+vm.runInContext(code, context);
+assert(elements.screen.innerHTML.includes('Anthropic'));
+vm.runInContext("renderDetail('ANT')", context);
+assert(elements.screen.innerHTML.includes('US$111'));
+assert(elements.screen.innerHTML.includes('滿 65 個交易日'));
+assert(elements.screen.innerHTML.includes('走勢圖'));
+assert(!/NaN|undefined|觀望為宜|技術指標面板/.test(elements.screen.innerHTML));
 console.log('Frontend valid and invalid quote rendering: PASS');

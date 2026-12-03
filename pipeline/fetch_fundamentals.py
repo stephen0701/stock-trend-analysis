@@ -10,7 +10,7 @@ from datetime import datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "processed")
-WATCHLIST = ["NVDA", "GOOG", "LLY", "DRAM"]
+from watchlist import STOCKS
 KEYS = ["trailingPE", "forwardPE", "earningsGrowth", "revenueGrowth", "dividendYield", "marketCap"]
 
 
@@ -38,7 +38,7 @@ def one(ticker):
 def main():
     os.makedirs(OUT, exist_ok=True)
     out = {"updated": datetime.now().strftime("%Y-%m-%d %H:%M"),
-           "stocks": {t: one(t) for t in WATCHLIST}}
+           "stocks": {t: one(t) for t in STOCKS}}
     with open(os.path.join(OUT, "fundamentals.json"), "w", encoding="utf-8") as fp:
         json.dump(out, fp, ensure_ascii=False, indent=2)
     for t, v in out["stocks"].items():

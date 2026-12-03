@@ -11,18 +11,13 @@ from datetime import datetime, date, timezone, timedelta
 import numpy as np
 import pandas as pd
 from price_validation import read_prices
+from watchlist import ANALYSIS_MIN_BARS, STOCKS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
 PROC = os.path.join(ROOT, "data", "processed")
 APP = os.path.join(ROOT, "app")
 
-INFO = {
-    "NVDA": {"name": "NVIDIA", "sub": "科技/AI 晶片"},
-    "GOOG": {"name": "Alphabet (Google)", "sub": "科技/雲端與廣告"},
-    "LLY": {"name": "Eli Lilly 禮來", "sub": "醫療健康/製藥"},
-    "DRAM": {"name": "Roundhill 記憶體 ETF", "sub": "科技/記憶體晶片 ETF"},
-}
 CHART_DAYS = 1260   # 約 5 年日線,前端依時間維度切片
 
 
@@ -149,7 +144,7 @@ def regime_info(df):
 
 
 def technicals(df, spx):
-    if len(df) < 65 or len(spx) < 64:
+    if len(df) < ANALYSIS_MIN_BARS or len(spx) < 64:
         raise ValueError("At least 65 valid price rows are required for analysis")
     c, h, l = df["Close"], df["High"], df["Low"]
     px = float(c.iloc[-1])
@@ -279,7 +274,7 @@ def plain_summary(t, df, tech, reg, d2e):
     c = df["Close"]
     chg_1m = (c.iloc[-1] / c.iloc[-21] - 1) * 100
     chg_3m = (c.iloc[-1] / c.iloc[-63] - 1) * 100
-    name = INFO[t]["name"]
+    name = STOCKS[t]["name"]
     word = "上漲" if chg_1m > 2 else ("下跌" if chg_1m < -2 else "盤整")
     s = "{} 近一個月{}({:+.1f}%),近三個月 {:+.1f}%,目前判定為「{}」".format(name, word, chg_1m, chg_3m, tech["trendTerm"])
     if reg.get("heldBars"):
@@ -311,10 +306,16 @@ def main():
     TPE = timezone(timedelta(hours=8))
     now_tpe = datetime.now(timezone.utc).astimezone(TPE).strftime("%Y-%m-%d %H:%M")
     data = {"updated": now_tpe + " (台灣時間)", "stocks": {}}
-    for t, meta in INFO.items():
+    for t, meta in STOCKS.items():
         df = read_prices(os.path.join(RAW, t + ".csv"))
-        tech = technicals(df, spx)
-        reg = regime_info(df)
+        enough_history = len(df) >= ANALYSIS_MIN_BARS
+        if enough_history:
+            tech = technicals(df, spx)
+            reg = regime_info(df)
+        else:
+            tech = {"trend": "pending", "trendTerm": "日線資料累積中",
+                    "trendDesc": f"已有 {len(df)} 個交易日，滿 {ANALYSIS_MIN_BARS} 個交易日後顯示完整技術分析。"}
+            reg = {}
         f = funda["stocks"].get(t, {})
         ev = events["stocks"][t]
         tail = df.tail(CHART_DAYS)
@@ -343,7 +344,7 @@ def main():
             "fundamentals": fundamentals_card(f),
             "nextEarnings": f.get("nextEarnings"),
             "daysToEarnings": d2e,
-            "summary": plain_summary(t, df, tech, reg, d2e),
+            "summary": plain_summary(t, df, tech, reg, d2e) if enough_history else None,
             "price_events": ev["price_events"],
             "news": ev["news"],
         })
@@ -356,9 +357,7 @@ def main():
     print("app/data.js updated ({})".format(data["updated"]))
     for t, v in data["stocks"].items():
         r = v["regime"]
-        print("  {} {} | held {} bars | signals {}/{}/{}".format(
-            t, v["trendTerm"], r.get("heldBars"),
-            v["signals"]["bull"], v["signals"]["bear"], v["signals"]["neutral"]))
+        print(f"  {t} {v['trendTerm']} | {v['priceDate']} | held {r.get('heldBars', '—')} bars")
 
 
 if __name__ == "__main__":

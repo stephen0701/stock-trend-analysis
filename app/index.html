@@ -166,8 +166,8 @@ function quoteWarning(s){
   if(missing.length) return `<p class="hint" style="color:#eab308">⚠️ ${missing.join("、")} 行情未完整，暫用 ${date} 收盤資料；趨勢與損益也以該日計算。</p>`;
   return old ? `<p class="hint" style="color:#eab308">⚠️ 報價停在 ${date}，可能尚未更新，請留意資料日期。</p>` : "";
 }
-const trendIcon = {up:"📈", down:"📉", range:"↔️"};
-const trendColor = {up:"#22c55e", down:"#ef4444", range:"#eab308"};
+const trendIcon = {up:"📈", down:"📉", range:"↔️", pending:"📊"};
+const trendColor = {up:"#22c55e", down:"#ef4444", range:"#eab308", pending:"#9ca3af"};
 const TF = {"5天":5, "1月":21, "3月":63, "1年":252, "5年":1260};
 let curTF = "3月";
 const GLOSSARY = {
@@ -312,13 +312,13 @@ function renderDetail(key){
       <div class="det-price"><b>US$${last.toLocaleString()}</b></div>
     </div>
     <div class="trend-card trend-${s.trend}">
-      <span class="term">${trendIcon[s.trend]} ${s.trendTerm}</span><span class="badge">技術分析判定・每日更新</span>
+      <span class="term">${trendIcon[s.trend]} ${s.trendTerm}</span>${s.signals ? '<span class="badge">技術分析判定・每日更新</span>' : ''}
       <p>${s.trendDesc}</p>
       ${heldTxt}
       ${transitionTxt}
       ${pendingTxt}
     </div>
-    <div class="action action-${act.level}">
+    ${s.signals ? `<div class="action action-${act.level}">
       <div class="ah">🧭 兩步驟操作法 → <b>${act.label}</b></div>
       <p>${act.text}</p>
       <div class="steps">
@@ -326,9 +326,9 @@ function renderDetail(key){
         <div class="step"><span>② 訊號共識</span><b>偏多 ${sg.bull} / 偏空 ${sg.bear}</b></div>
       </div>
       <div class="anote">看這兩個就好:兩個同向(上升+偏多 / 下降+偏空)才行動,否則觀望。點<span class="k" style="cursor:pointer" onclick="showGloss('兩步驟操作法')">這裡</span>看完整說明。</div>
-    </div>
+    </div>` : ''}
     ${earnTxt}
-    <div class="card"><h3>訊號彙整(7 個指標的多空共識,點<span class="k" style="cursor:pointer" onclick="showGloss('訊號彙整')">說明</span>)</h3>
+    ${s.signals ? `<div class="card"><h3>訊號彙整(7 個指標的多空共識,點<span class="k" style="cursor:pointer" onclick="showGloss('訊號彙整')">說明</span>)</h3>
       <div class="sigbar">
         <div class="box"><b class="b-bull">${sg.bull}</b><span>偏多</span></div>
         <div class="box"><b class="b-bear">${sg.bear}</b><span>偏空</span></div>
@@ -340,7 +340,7 @@ function renderDetail(key){
       <div class="box"><b class="b-bear" onclick="showGloss('支撐位')" style="cursor:pointer">${s.support.toLocaleString()}</b><span>支撐位(${s.supportPct}%)</span></div>
       <div class="box"><b class="b-bull" onclick="showGloss('壓力位')" style="cursor:pointer">${s.resistance.toLocaleString()}</b><span>壓力位(+${s.resistancePct}%)</span></div>
     </div>
-    <div class="summary"><div class="tag">📋 白話摘要(每日更新)</div><p>${s.summary}</p></div>
+    <div class="summary"><div class="tag">📋 白話摘要(每日更新)</div><p>${s.summary}</p></div>` : ''}
     <div class="card">
       <h3>走勢圖(◆ = 重大波動日,★ = 趨勢轉換點)</h3>
       <div class="tfbar" id="tfbar">${Object.keys(TF).map(t=>`<button class="${t===curTF?'active':''}" onclick="setTF('${key}','${t}')">${t}</button>`).join("")}</div>
@@ -350,13 +350,13 @@ function renderDetail(key){
         <span><i style="background:#374f6b"></i>成交量</span>
         <span><i style="background:#a855f7"></i>趨勢轉換點</span></div>
     </div>
-    <div class="card"><h3>技術指標面板(點藍字看解釋)</h3>
+    ${s.indicators ? `<div class="card"><h3>技術指標面板(點藍字看解釋)</h3>
       <table class="ind">${s.indicators.map(i=>`<tr>
         <td class="k" onclick="showGloss('${i.key}')">${i.key}</td>
         <td class="v">${i.value}</td>
         <td class="r b-${i.bias}">${i.read}</td></tr>`).join("")}
       </table>
-    </div>
+    </div>` : ''}
     <div class="card"><h3>基本面(值不值得的參考,點藍字看解釋)</h3>
       <table class="ind">${s.fundamentals.map(f=>`<tr>
         <td class="k" onclick="showGloss('${f.key}')">${f.key}</td><td class="v r" style="text-align:right">${f.value}</td></tr>`).join("")}

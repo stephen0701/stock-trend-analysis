@@ -12,11 +12,11 @@ from datetime import datetime
 
 import pandas as pd
 from price_validation import read_prices
+from watchlist import STOCKS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
 OUT = os.path.join(ROOT, "data", "processed")
-WATCHLIST = ["NVDA", "GOOG", "LLY", "DRAM"]
 LOOKBACK_DAYS = 504
 MOVE_THRESHOLD = 0.04
 
@@ -90,7 +90,7 @@ def news_items(ticker):
 def main():
     os.makedirs(OUT, exist_ok=True)
     out = {"updated": datetime.now().strftime("%Y-%m-%d %H:%M"), "stocks": {}}
-    for t in WATCHLIST:
+    for t in STOCKS:
         out["stocks"][t] = {"price_events": price_events(t), "news": news_items(t)}
         ns = out["stocks"][t]["news"]
         print("[{}] events {} / news {} (pos {} / neg {} / neu {})".format(
