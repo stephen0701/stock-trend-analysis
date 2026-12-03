@@ -80,8 +80,8 @@ The workflow file is [`.github/workflows/daily-update.yml`](../.github/workflows
 
 | Setting | Current value |
 | --- | --- |
-| Scheduled triggers | `17 22 * * 1-5` and `17 2 * * 2-6`, in UTC. |
-| Taiwan schedule | Tuesday–Saturday at 06:17 and 10:17 (UTC+8). |
+| Scheduled triggers | `17 22 * * 1-5` and `47 23 * * 1-5`, in UTC. |
+| Taiwan schedule | Tuesday–Saturday at 06:17 and 07:47 (UTC+8). |
 | Other triggers | Push to `main`; manual `workflow_dispatch`. A pull request alone does not trigger this workflow. |
 | Runner/runtime | `ubuntu-latest`; Python 3.11 through `actions/setup-python@v5`; Node.js supplied by the runner. |
 | Permissions | `contents: read`, `pages: write`, `id-token: write`. |

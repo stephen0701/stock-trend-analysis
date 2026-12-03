@@ -94,7 +94,7 @@ The [`daily-update` workflow](.github/workflows/daily-update.yml) runs on pushes
 | Cron expression (UTC) | Taiwan time (UTC+8) | Purpose |
 | --- | --- | --- |
 | `17 22 * * 1-5` | Tuesday–Saturday, 06:17 | Primary update after the US session. |
-| `17 2 * * 2-6` | Tuesday–Saturday, 10:17 | A second opportunity for delayed provider data. |
+| `47 23 * * 1-5` | Tuesday–Saturday, 07:47 | A second opportunity for delayed provider data. |
 
 Each run installs the pinned Python dependencies, runs Python and JavaScript regression tests, restores the verified-bar cache, executes the data pipeline, saves available verified bars, and uploads `app/` for GitHub Pages deployment. It **does not commit generated data back to the repository**. A shared concurrency group serializes build and deployment runs. Scheduled start times can be delayed by GitHub; the NYSE calendar determines which completed session the data must match.
 
