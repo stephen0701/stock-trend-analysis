@@ -23,6 +23,7 @@
   nav button.active{color:var(--accent);}
   .card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px;color:var(--text);}
   .card h3{font-size:13px;color:var(--muted);margin-bottom:8px;font-weight:600;}
+  .stock-overview p{font-size:13px;line-height:1.65;}
   .stock-row{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--card);border-radius:16px;margin-bottom:10px;cursor:pointer;}
   .stock-row:active{background:var(--card2);}
   .t-ico{font-size:20px;flex-shrink:0;}
@@ -324,6 +325,10 @@ function renderDetail(key){
       <div><h2>${s.name}</h2><div class="sub">${key}・${s.sub}</div>${quoteWarning(s)}</div>
       <div class="det-price"><b>US$${last.toLocaleString()}</b></div>
     </div>
+    ${s.description ? `<div class="card stock-overview">
+      <h3>${s.kind === "ETF" ? "ETF 簡介" : "公司簡介"}</h3>
+      <p>${s.description}</p>
+    </div>` : ""}
     <div class="trend-card trend-${s.trend}">
       <span class="term">${trendIcon[s.trend]} ${s.trendTerm}</span>${s.signals ? '<span class="badge">技術分析判定・每日更新</span>' : ''}
       <p>${s.trendDesc}</p>
