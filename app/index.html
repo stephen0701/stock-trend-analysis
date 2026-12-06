@@ -154,6 +154,7 @@
   </div>
 <script>
 const D = window.APP_DATA;
+const stockTickers = Object.keys(D.stocks).sort();
 const validPrice = v => typeof v === "number" && Number.isFinite(v) && v > 0;
 function hasQuote(s){
   return s && Array.isArray(s.close) && s.close.length >= 2 &&
@@ -232,7 +233,7 @@ function renderPortfolio(){
   const arr = getPortfolio();
   const cur = t => (D.stocks[t] ? D.stocks[t].close[D.stocks[t].close.length-1] : null);
   const n0 = v => Number.isFinite(v) ? v.toLocaleString(undefined,{maximumFractionDigits:0}) : "—";
-  const opts = Object.keys(D.stocks).map(k=>`<option value="${k}">${k}・${D.stocks[k].name}</option>`).join("");
+  const opts = stockTickers.map(k=>`<option value="${k}">${k}・${D.stocks[k].name}</option>`).join("");
   let html = `<div class="card holding"><h3>➕ 新增持股(只存在你的裝置,不會上傳)</h3>
     <div class="hform">
       <label>股票 <select id="p-ticker">${opts}</select></label>
@@ -248,7 +249,7 @@ function renderPortfolio(){
   const byT = {};
   arr.forEach(l => { (byT[l.ticker] = byT[l.ticker] || []).push(l); });
   let totCost = 0, totMv = 0, cards = "";
-  Object.keys(byT).forEach(t => {
+  Object.keys(byT).sort().forEach(t => {
     const lots = byT[t];
     if(!hasQuote(D.stocks[t])){
       totMv = NaN;
@@ -285,7 +286,8 @@ function renderPortfolio(){
 
 function renderWatch(){
   screen.innerHTML = `<p class="hint">點任一檔看完整分析。圖示 = 目前趨勢判定:📈 上升 📉 下降 ↔️ 盤整(每日更新;美股慣例綠漲紅跌)</p>` +
-  Object.entries(D.stocks).map(([k,s])=>{
+  stockTickers.map(k=>{
+    const s = D.stocks[k];
     if(!hasQuote(s)) return unavailable(s);
     const c = s.close, last = c[c.length-1], chg = ((last/c[c.length-2]-1)*100).toFixed(2);
     const cls = chg>=0 ? "up":"down", sign = chg>=0 ? "+":"";
