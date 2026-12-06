@@ -24,13 +24,16 @@
   .card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px;color:var(--text);}
   .card h3{font-size:13px;color:var(--muted);margin-bottom:8px;font-weight:600;}
   .stock-overview p{font-size:13px;line-height:1.65;}
+  .stock-overview .overview-ticker{color:var(--muted);}
+  .stock-overview .overview-ticker strong{color:var(--text);margin-inline-start:8px;}
+  .stock-overview .overview-ticker + p{margin-top:4px;}
   .stock-row{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--card);border-radius:16px;margin-bottom:10px;cursor:pointer;}
   .stock-row:active{background:var(--card2);}
   .t-ico{font-size:20px;flex-shrink:0;}
   .stock-row .name{flex:1;min-width:0;}
-  .stock-row .name b{color:var(--text);font-size:15px;display:block;}
+  .stock-row .name b{color:var(--text);font-size:17px;display:block;}
   .stock-row .name span{color:var(--muted);font-size:11px;}
-  .stock-row .name .stock-name{display:block;color:var(--text);font-size:13px;overflow-wrap:anywhere;}
+  .stock-row .name .stock-name{display:block;color:#c5cddb;font-size:14px;line-height:1.35;overflow-wrap:anywhere;}
   .stock-row .px{text-align:right;}
   .stock-row .px b{display:block;color:var(--text);font-size:15px;}
   .up{color:var(--green)!important;}.down{color:var(--red)!important;}
@@ -58,7 +61,6 @@
   .back{background:none;border:none;color:var(--accent);font-size:14px;cursor:pointer;margin-bottom:8px;}
   .det-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;}
   .det-head h2{color:var(--text);font-size:20px;}
-  .det-head .sub{color:var(--muted);font-size:12px;}
   .det-price b{font-size:22px;color:var(--text);}
   .summary{background:linear-gradient(135deg,#222c42,#1a2233);border-left:4px solid var(--accent);border-radius:12px;padding:12px 14px;margin-bottom:12px;}
   .summary .tag{font-size:10px;color:var(--accent);margin-bottom:4px;}
@@ -287,7 +289,7 @@ function renderPortfolio(){
 }
 
 function renderWatch(){
-  screen.innerHTML = `<p class="hint">點任一檔看完整分析。圖示 = 目前趨勢判定:📈 上升 📉 下降 ↔️ 盤整(每日更新;美股慣例綠漲紅跌)</p>` +
+  screen.innerHTML = `<p class="hint">依代號 A–Z 排序。點任一檔看完整分析。圖示 = 目前趨勢判定:📈 上升 📉 下降 ↔️ 盤整(每日更新;美股慣例綠漲紅跌)</p>` +
   stockTickers.map(k=>{
     const s = D.stocks[k];
     if(!hasQuote(s)) return unavailable(s, k);
@@ -323,13 +325,14 @@ function renderDetail(key){
   screen.innerHTML = `
     <button class="back" onclick="renderWatch()">‹ 返回自選股</button>
     <div class="det-head">
-      <div><h2>${s.name}</h2><div class="sub">${key}・${s.sub}</div>${quoteWarning(s)}</div>
+      <div><h2>${s.name}</h2>${quoteWarning(s)}</div>
       <div class="det-price"><b>US$${last.toLocaleString()}</b></div>
     </div>
-    ${s.description ? `<div class="card stock-overview">
+    <div class="card stock-overview">
       <h3>${s.kind === "ETF" ? "ETF 簡介" : "公司簡介"}</h3>
-      <p>${s.description}</p>
-    </div>` : ""}
+      <p class="overview-ticker">代號<strong>${key}</strong></p>
+      ${s.description ? `<p>${s.description}</p>` : ""}
+    </div>
     <div class="trend-card trend-${s.trend}">
       <span class="term">${trendIcon[s.trend]} ${s.trendTerm}</span>${s.signals ? '<span class="badge">技術分析判定・每日更新</span>' : ''}
       <p>${s.trendDesc}</p>
