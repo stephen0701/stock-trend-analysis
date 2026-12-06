@@ -26,16 +26,19 @@ function run(value, bad = true) {
 run(null, false); run(NaN); run(Infinity); run(null); run("bad");
 const elements = {};
 const context = vm.createContext({
- window: {APP_DATA: {updated: '', stocks: {ANT: {
+ window: {APP_DATA: {updated: '2026-12-05 12:44 (台灣時間)', stocks: {ANT: {
   name: 'Anthropic', sub: 'AI', trend: 'pending', trendTerm: '日線資料累積中',
   trendDesc: '滿 65 個交易日後顯示完整技術分析。', daysToEarnings: null,
-  dates: ['2026-12-01', '2026-12-02'], close: [110, 111], dayHigh: 112, dayLow: 109,
+  priceDate: '2026-12-04', dates: ['2026-12-03', '2026-12-04'],
+  close: [110, 111], dayHigh: 112, dayLow: 109,
   volume: [200, 300], spx: [110, 110.5], fundamentals: [], price_events: [], news: []
  }}}},
  document: {getElementById: id => elements[id] ||= {textContent: '', innerHTML: ''}, querySelectorAll: () => []},
  Chart: class {},
 });
 vm.runInContext(code, context);
+assert.strictEqual(elements.session.textContent, '美股行情　12/04 收盤');
+assert.strictEqual(elements.upd.textContent, '資料產生　12/05 12:44（台灣時間）');
 assert(elements.screen.innerHTML.includes('Anthropic'));
 vm.runInContext("renderDetail('ANT')", context);
 assert(elements.screen.innerHTML.includes('US$111'));

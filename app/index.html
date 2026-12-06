@@ -12,9 +12,10 @@
   *{box-sizing:border-box;margin:0;padding:0;font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;}
   html,body{height:100%;}
   body{background:var(--bg);display:flex;flex-direction:column;max-width:480px;margin:0 auto;}
-  header.appbar{padding:14px 18px 6px;display:flex;justify-content:space-between;align-items:center;}
+  header.appbar{padding:14px 18px 6px;display:flex;justify-content:space-between;align-items:center;gap:8px 16px;flex-wrap:wrap;}
   .appbar h1{font-size:18px;color:var(--text);}
-  .appbar .upd{font-size:10px;color:var(--muted);}
+  .appbar .upd{display:grid;gap:3px;margin-inline-start:auto;text-align:end;font-size:11px;color:var(--muted);}
+  .appbar .session{font-size:13px;color:var(--text);}
   .screen{flex:1;overflow-y:auto;padding:12px 16px;}
   nav{display:flex;border-top:1px solid #2a3245;background:var(--bg);}
   nav button{flex:1;background:none;border:none;color:var(--muted);padding:10px 0 14px;font-size:11px;cursor:pointer;}
@@ -134,7 +135,10 @@
 </style>
 </head>
 <body>
-  <header class="appbar"><h1>📊 股市小幫手</h1><span class="upd" id="upd"></span></header>
+  <header class="appbar">
+    <h1>📊 股市小幫手</h1>
+    <div class="upd"><strong class="session" id="session"></strong><span id="upd"></span></div>
+  </header>
   <div class="screen" id="screen"></div>
   <div class="disclaimer">⚠️ 本工具描述現況、不預測漲跌、不構成投資建議。買賣決定請自行判斷。<br>© 2026 王星皓 (stephen0701)・MIT License</div>
   <nav>
@@ -197,7 +201,14 @@ function showGloss(k){
   document.getElementById("mBody").textContent = GLOSSARY[k] || "";
   document.getElementById("modalBg").classList.add("show");
 }
-document.getElementById("upd").textContent = "資料產生: " + D.updated;
+const sessionDates = new Set(Object.values(D.stocks).map(s => s.priceDate || s.dates?.at(-1)));
+const [sessionDate] = sessionDates;
+document.getElementById("session").textContent = sessionDates.size === 1 && /^\d{4}-\d{2}-\d{2}$/.test(sessionDate)
+  ? `美股行情　${sessionDate.slice(5).replace("-", "/")} 收盤`
+  : "美股行情　收盤日期請見個股";
+const generated = D.updated.replace(/^\d{4}-(\d{2})-(\d{2})(?= )/, "$1/$2")
+  .replace(" (台灣時間)", "（台灣時間）");
+document.getElementById("upd").textContent = `資料產生　${generated}`;
 const screen = document.getElementById("screen");
 let chart = null;
 
