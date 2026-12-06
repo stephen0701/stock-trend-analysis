@@ -27,9 +27,10 @@
   .stock-row{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--card);border-radius:16px;margin-bottom:10px;cursor:pointer;}
   .stock-row:active{background:var(--card2);}
   .t-ico{font-size:20px;flex-shrink:0;}
-  .stock-row .name{flex:1;}
+  .stock-row .name{flex:1;min-width:0;}
   .stock-row .name b{color:var(--text);font-size:15px;display:block;}
   .stock-row .name span{color:var(--muted);font-size:11px;}
+  .stock-row .name .stock-name{display:block;color:var(--text);font-size:13px;overflow-wrap:anywhere;}
   .stock-row .px{text-align:right;}
   .stock-row .px b{display:block;color:var(--text);font-size:15px;}
   .up{color:var(--green)!important;}.down{color:var(--red)!important;}
@@ -162,8 +163,8 @@ function hasQuote(s){
     validPrice(s.close[s.close.length-1]) && validPrice(s.close[s.close.length-2]) &&
     validPrice(s.dayHigh) && validPrice(s.dayLow);
 }
-function unavailable(s){
-  return `<div class="card"><b>${s.name}</b><p>報價資料暫時無法使用，請等待資料更新。暫不判定趨勢。</p></div>`;
+function unavailable(s, ticker){
+  return `<div class="card"><b>${ticker}</b><div>${s?.name || ""}</div><p>報價資料暫時無法使用，請等待資料更新。暫不判定趨勢。</p></div>`;
 }
 function quoteWarning(s){
   const date = s.priceDate || (s.dates || []).at(-1);
@@ -289,20 +290,20 @@ function renderWatch(){
   screen.innerHTML = `<p class="hint">點任一檔看完整分析。圖示 = 目前趨勢判定:📈 上升 📉 下降 ↔️ 盤整(每日更新;美股慣例綠漲紅跌)</p>` +
   stockTickers.map(k=>{
     const s = D.stocks[k];
-    if(!hasQuote(s)) return unavailable(s);
+    if(!hasQuote(s)) return unavailable(s, k);
     const c = s.close, last = c[c.length-1], chg = ((last/c[c.length-2]-1)*100).toFixed(2);
     const cls = chg>=0 ? "up":"down", sign = chg>=0 ? "+":"";
     const earn = (s.daysToEarnings!==null && s.daysToEarnings<=14) ? `<span class="earn-chip">⚠️ ${s.daysToEarnings} 天後財報</span>` : "";
     return `<div class="stock-row" onclick="renderDetail('${k}')">
       <div class="t-ico">${trendIcon[s.trend]}</div>
-      <div class="name"><b>${s.name}</b><span style="color:${trendColor[s.trend]}">${s.trendTerm}</span>${quoteWarning(s)}${earn}</div>
+      <div class="name"><b>${k}</b><span class="stock-name">${s.name}</span><span style="color:${trendColor[s.trend]}">${s.trendTerm}</span>${quoteWarning(s)}${earn}</div>
       <div class="px"><b>US$${last.toLocaleString()}</b><span class="pct ${cls}">${sign}${chg}%</span>${(s.dayHigh!=null&&s.dayLow!=null)?`<span class="hilo">高 ${s.dayHigh.toLocaleString()} / 低 ${s.dayLow.toLocaleString()}</span>`:""}</div>
     </div>`;
   }).join("");
 }
 
 function renderDetail(key){
-  if(!hasQuote(D.stocks[key])){ screen.innerHTML = unavailable(D.stocks[key]); return; }
+  if(!hasQuote(D.stocks[key])){ screen.innerHTML = unavailable(D.stocks[key], key); return; }
   const s = D.stocks[key], c = s.close, last = c[c.length-1];
   const r = s.regime || {};
   const earnTxt = s.daysToEarnings!==null
